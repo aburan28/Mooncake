@@ -89,10 +89,10 @@ class Topology {
     bool operator==(const Topology &other) const;
     bool operator!=(const Topology &other) const { return !(*this == other); }
 
-    int selectDevice(const std::string storage_type, int retry_count = 0);
-    int selectDevice(const std::string storage_type, std::string_view hint,
+    int selectDevice(const std::string &storage_type, int retry_count = 0);
+    int selectDevice(const std::string &storage_type, std::string_view hint,
                      int retry_count = 0);
-    int selectDeviceByLocalHca(const std::string storage_type,
+    int selectDeviceByLocalHca(const std::string &storage_type,
                                std::string_view local_hca, int retry_count = 0);
 
     TopologyMatrix getMatrix() const { return matrix_; }

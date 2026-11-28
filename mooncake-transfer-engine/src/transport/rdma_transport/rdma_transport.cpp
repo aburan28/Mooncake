@@ -1171,18 +1171,23 @@ int RdmaTransport::selectDevice(SegmentDesc *desc, uint64_t offset,
             continue;
         }
 
-        // Resolve NUMA-aware location for segmented buffers
-        std::string location = buffer.name;
+        // Resolve NUMA-aware location for segmented buffers. Only a segmented
+        // name needs a resolved string; the common case points straight at the
+        // buffer's own name instead of copying it, because this runs once per
+        // slice for every candidate buffer.
         SegmentsLocationInfo seg_info;
+        std::string resolved_location;
+        const std::string *location = &buffer.name;
         if (parseSegmentsLocation(buffer.name, seg_info)) {
-            location = resolveSegmentsLocation(seg_info, buffer.length,
-                                               offset - buffer.addr);
+            resolved_location = resolveSegmentsLocation(seg_info, buffer.length,
+                                                        offset - buffer.addr);
+            location = &resolved_location;
         }
 
         device_id =
             hint.empty()
-                ? desc->topology.selectDevice(location, retry_count)
-                : desc->topology.selectDevice(location, hint, retry_count);
+                ? desc->topology.selectDevice(*location, retry_count)
+                : desc->topology.selectDevice(*location, hint, retry_count);
         if (device_id >= 0) return 0;
         device_id = hint.empty() ? desc->topology.selectDevice(
                                        kWildcardLocation, retry_count)

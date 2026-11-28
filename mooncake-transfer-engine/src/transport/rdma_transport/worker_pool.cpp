@@ -585,15 +585,25 @@ void WorkerPool::performPollCq(int thread_id) {
         processed_slice_count++;
     };
     const static size_t kPollCount = 64;
-    std::unordered_map<std::atomic<int> *, int> qp_depth_set;
-    std::unordered_set<RdmaEndPoint *> local_failed_endpoints;
+    // Reused across calls rather than rebuilt per call: this runs in a
+    // continuous spin loop, including passes that poll no completion at all,
+    // so constructing and freeing these every time is pure overhead. Each
+    // WorkerPool owns its worker threads, so a thread reaches only its own
+    // pool's state; they are cleared here because the same thread re-enters.
+    thread_local std::unordered_map<std::atomic<int> *, int> qp_depth_set;
+    thread_local std::unordered_set<RdmaEndPoint *> local_failed_endpoints;
     // Peer NIC paths already charged a local-fault error this pass. A QP that
     // takes a local fault completes every WR it still holds, so one burst must
     // count as one error against the path, not one per slice.
-    std::unordered_set<std::string> local_failed_peer_paths;
+    thread_local std::unordered_set<std::string> local_failed_peer_paths;
+    thread_local SliceList failed_slice_list;
+    thread_local SliceList local_failed_slice_list;
+    qp_depth_set.clear();
+    local_failed_endpoints.clear();
+    local_failed_peer_paths.clear();
+    failed_slice_list.clear();
+    local_failed_slice_list.clear();
     bool recorded_local_context_failure = false;
-    SliceList failed_slice_list;
-    SliceList local_failed_slice_list;
     for (int cq_index = 0; cq_index < context_.cqCount(); cq_index++) {
         ibv_wc wc[kPollCount];
         int nr_poll = context_.poll(kPollCount, wc, cq_index);

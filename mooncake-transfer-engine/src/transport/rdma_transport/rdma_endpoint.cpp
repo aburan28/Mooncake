@@ -986,8 +986,15 @@ int RdmaEndPoint::submitPostSend(
     // wr_list/sge_list from index 0, so we only need max_wr_depth_ entries.
     size_t max_postable_per_qp =
         std::min({(size_t)max_wr_depth_, (size_t)cq_remaining, requested});
-    std::vector<ibv_send_wr> wr_list(max_postable_per_qp, ibv_send_wr{});
-    std::vector<ibv_sge> sge_list(max_postable_per_qp);
+    // Kept per thread rather than built per post: max_wr_depth_ runs to the
+    // hundreds and this allocated twice on every post, inside the endpoint
+    // write lock. resize() need not fill, because each entry is memset below
+    // before it is used -- the old value-initialization zeroed the whole
+    // buffer a second time for nothing.
+    thread_local std::vector<ibv_send_wr> wr_list;
+    thread_local std::vector<ibv_sge> sge_list;
+    wr_list.resize(max_postable_per_qp);
+    sge_list.resize(max_postable_per_qp);
     size_t total_posted = 0;
     size_t cursor = 0;
 

@@ -709,9 +709,9 @@ Json::Value Topology::toJson() const {
     return root;
 }
 
-int Topology::selectDevice(const std::string storage_type,
+int Topology::selectDevice(const std::string &storage_type,
                            std::string_view hint, int retry_count) {
-    const auto it = resolved_matrix_.find(std::string(storage_type));
+    const auto it = resolved_matrix_.find(storage_type);
     if (it == resolved_matrix_.end()) {
         return ERR_DEVICE_NOT_FOUND;
     }
@@ -728,14 +728,14 @@ int Topology::selectDevice(const std::string storage_type,
     return selectDevice(storage_type, retry_count);
 }
 
-int Topology::selectDeviceByLocalHca(const std::string storage_type,
+int Topology::selectDeviceByLocalHca(const std::string &storage_type,
                                      std::string_view local_hca,
                                      int retry_count) {
     if (!local_hca.empty()) {
         auto local_it =
             resolved_hca_peer_affinity_by_local_.find(std::string(local_hca));
         if (local_it != resolved_hca_peer_affinity_by_local_.end()) {
-            auto hints_it = local_it->second.find(std::string(storage_type));
+            auto hints_it = local_it->second.find(storage_type);
             if (hints_it != local_it->second.end() &&
                 !hints_it->second.empty()) {
                 const auto &candidates = hints_it->second;
@@ -758,10 +758,13 @@ int Topology::selectDeviceByLocalHca(const std::string storage_type,
     return selectDevice(storage_type, retry_count);
 }
 
-int Topology::selectDevice(const std::string storage_type, int retry_count) {
-    if (resolved_matrix_.count(storage_type) == 0) return ERR_DEVICE_NOT_FOUND;
+int Topology::selectDevice(const std::string &storage_type, int retry_count) {
+    // One lookup, not count() followed by operator[]: this runs per slice per
+    // candidate buffer, and operator[] on a miss would also insert.
+    const auto it = resolved_matrix_.find(storage_type);
+    if (it == resolved_matrix_.end()) return ERR_DEVICE_NOT_FOUND;
 
-    auto &entry = resolved_matrix_[storage_type];
+    const auto &entry = it->second;
     if (entry.preferred_hca.empty() && entry.avail_hca.empty()) {
         return ERR_DEVICE_NOT_FOUND;
     }
